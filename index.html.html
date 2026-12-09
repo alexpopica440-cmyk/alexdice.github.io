@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alex's Dice</title>
+<style>
+:root{--bg1:#130724;--bg2:#26104a;--bg3:#0b284d;--accent:#00ff88}
+body{font-family:'Segoe UI',Arial,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;margin:0;padding:25px 275px;background:radial-gradient(circle at 20% 20%,var(--bg2) 0%,var(--bg1) 50%,var(--bg3) 100%);background-size:200% 200%;animation:bgShift 12s ease infinite;color:#fff;box-sizing:border-box;overflow-x:hidden;position:relative}
+body.theme-cyber{--bg1:#060012;--bg2:#1f003d;--bg3:#002952;--accent:#00d2ff}
+body.theme-ocean{--bg1:#020638;--bg2:#005f99;--bg3:#0096c7;--accent:#48cae4}
+body.theme-fire{--bg1:#210000;--bg2:#590209;--bg3:#800000;--accent:#ff9e00}
+body.theme-vip{--bg1:#1a1200;--bg2:#3d2b00;--bg3:#241800;--accent:#ffd700}
+@keyframes bgShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.side-panel{position:fixed;top:16px;bottom:16px;width:255px;background:rgba(16,12,38,0.9);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,0.14);border-radius:24px;padding:14px;box-sizing:border-box;z-index:55;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 35px rgba(0,0,0,0.55);overflow-y:auto;overflow-x:hidden}
+.left-panel{left:16px}.right-panel{right:16px}
+body.theme-vip .side-panel{border-color:rgba(255,215,0,0.45);box-shadow:0 12px 35px rgba(255,215,0,0.15)}
+.panel-title{font-size:0.78rem;text-transform:uppercase;letter-spacing:1.3px;color:#a8a2cc;font-weight:800;text-align:center;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.1)}
+@media(max-width:1100px){body{padding:20px 15px}.side-panel{position:static;width:100%;max-width:480px;margin-top:16px}}
+</style>
+<style>
+.theme-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.roll-style-box{display:flex;flex-direction:column;gap:6px;position:relative;padding:8px;border-radius:14px;background:rgba(255,215,0,0.06);border:1px solid rgba(255,215,0,0.28)}
+.roll-style-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;position:relative}
+.theme-opt,.rstyle-opt{height:36px;border-radius:10px;border:2px solid rgba(255,255,255,0.15);background:#1f1b3d;font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:0.2s;color:#fff;position:relative}
+.theme-opt.active,.rstyle-opt.active{border-color:var(--accent);box-shadow:0 0 10px var(--accent);background:#2a2452}
+.theme-opt.locked-item,.rstyle-opt.locked-item{opacity:0.45;cursor:not-allowed;border-color:rgba(255,215,0,0.3)}
+.music-box{display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.12);border-radius:14px;padding:8px}
+.music-search-row{display:flex;gap:5px}
+.music-search-row input{flex:1;min-width:0;padding:7px 9px;border-radius:9px;border:1px solid rgba(255,255,255,0.2);background:#120f26;color:#fff;font-size:0.8rem;outline:none}
+.music-search-row button{padding:7px 10px;border-radius:9px;border:none;background:linear-gradient(135deg,#00ff88,#00d2ff);color:#141422;font-weight:900;cursor:pointer;font-size:0.82rem}
+.music-results{display:flex;flex-direction:column;gap:5px;max-height:130px;overflow-y:auto;overflow-x:hidden}
+.song-item{display:flex;align-items:center;gap:7px;padding:6px;border-radius:9px;background:#1c1738;border:1px solid rgba(255,255,255,0.08);cursor:pointer;text-align:left}
+.song-item.playing{border-color:#ffd700;background:rgba(255,215,0,0.16)}
+.song-cover{width:32px;height:32px;border-radius:6px;object-fit:cover;flex-shrink:0}
+.song-meta{display:flex;flex-direction:column;overflow:hidden;flex:1;min-width:0}
+.song-title{font-size:0.76rem;font-weight:bold;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-artist{font-size:0.68rem;color:#a8a2cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now-playing-bar{display:none;align-items:center;justify-content:space-between;gap:6px;background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.4);border-radius:9px;padding:6px 8px;font-size:0.74rem;color:#00ff88;font-weight:bold}
+.now-playing-bar.active{display:flex}
+</style>
+<style>
+.profile-card{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:10px;text-decoration:none;color:#fff;transition:0.25s;position:relative;min-width:0}
+.profile-card:hover{transform:translateY(-2px)}
+.owner-card{background:linear-gradient(135deg,rgba(255,215,0,0.22),rgba(255,140,0,0.1));border:1.5px solid rgba(255,215,0,0.7);box-shadow:0 0 18px rgba(255,215,0,0.2)}
+.vip-card-fancy{background:linear-gradient(135deg,rgba(0,255,136,0.14),rgba(0,210,255,0.12),rgba(184,41,255,0.14));border:1.5px solid rgba(0,210,255,0.55);box-shadow:0 0 16px rgba(0,210,255,0.18)}
+.vip-card-fancy:hover{border-color:#00ff88;box-shadow:0 0 22px rgba(0,255,136,0.35)}
+.avatar-wrap{position:relative;flex-shrink:0}
+.avatar-img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #ffd700;background:#141129;display:block}
+.vip-card-fancy .avatar-img{border-color:#00e5ff;box-shadow:0 0 10px rgba(0,229,255,0.6)}
+.vip-crown-mini{position:absolute;top:-11px;left:50%;transform:translateX(-50%) rotate(-8deg);font-size:0.95rem;filter:drop-shadow(0 2px 4px #000);z-index:2}
+.avatar-wrap.is-live .avatar-img{border:2.5px solid #ff007f !important;box-shadow:0 0 0 3px rgba(255,0,127,0.45),0 0 16px #ff007f !important;animation:liveRing 1s ease-in-out infinite alternate}
+.live-pill{display:none;position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,#ff007f,#ff2a85);color:#fff;font-size:0.56rem;font-weight:900;letter-spacing:0.8px;padding:1px 6px;border-radius:6px;border:1.5px solid #141129;box-shadow:0 0 8px #ff007f;z-index:3;white-space:nowrap}
+.avatar-wrap.is-live .live-pill{display:block}
+@keyframes liveRing{from{box-shadow:0 0 0 2px rgba(255,0,127,0.4),0 0 10px #ff007f}to{box-shadow:0 0 0 5px rgba(255,0,127,0.75),0 0 20px #ff007f}}
+.prof-info{display:flex;flex-direction:column;overflow:visible;text-align:left;flex:1;min-width:0}
+.owner-name-fancy{position:relative;display:inline-block;width:fit-content;font-size:1.35rem;font-weight:900;letter-spacing:1px;margin-top:12px;background:linear-gradient(90deg,#fff9c4,#ffd700,#ff9900,#ffd700);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:rainbow 2.5s linear infinite;filter:drop-shadow(0 0 8px rgba(255,215,0,0.75))}
+.owner-name-fancy::before{content:'👑';position:absolute;top:-17px;left:50%;transform:translateX(-50%) rotate(-6deg);font-size:1.15rem;-webkit-text-fill-color:initial}
+.vip-name-fancy{font-weight:900;font-size:0.88rem;background:linear-gradient(90deg,#fff,#80deea,#00ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof-user{font-size:0.72rem;color:#ffd700;font-family:monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge-tag{font-size:0.62rem;font-weight:900;padding:2px 6px;border-radius:6px;background:linear-gradient(90deg,#ffd700,#ffae00);color:#141422;display:inline-block;width:fit-content;margin-top:3px}
+.vip-tag{background:linear-gradient(90deg,#00ff88,#00d2ff);color:#0d1117;box-shadow:0 0 8px rgba(0,255,136,0.4)}
+.pill-btn{background:rgba(28,23,60,0.95);color:#00ff88;border:1px solid rgba(255,255,255,0.25);border-radius:13px;padding:8px 10px;font-weight:bold;font-size:0.8rem;cursor:pointer;transition:0.2s;width:100%}
+.owner-btn{color:#ffd700;border-color:rgba(255,215,0,0.65)}
+.owner-btn.logged-in{background:linear-gradient(135deg,#ffd700,#ff9900);color:#141422;border-color:#fff}
+</style>
+<style>
+#introOverlay{position:fixed;inset:0;background:radial-gradient(circle at center,#3d1878 0%,#0b0719 100%);z-index:9000;display:flex;flex-direction:row;justify-content:center;align-items:center;gap:35px;padding:20px;text-align:center;transition:opacity 0.5s ease;cursor:pointer}
+#introOverlay.hidden-completely{display:none !important}
+.intro-center{display:flex;flex-direction:column;align-items:center}
+.intro-side{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px;border-radius:26px;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.18);animation:sideFloat 1.2s ease-in-out infinite alternate}
+@keyframes sideFloat{from{transform:translateY(-10px) rotate(-4deg)}to{transform:translateY(10px) rotate(4deg)}}
+.intro-mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.intro-sq{width:26px;height:26px;border-radius:8px}
+.intro-title{font-size:3.8rem;font-weight:900;margin:0;background:linear-gradient(90deg,#ff007f,#ff9900,#ffee00,#00ff88,#00d2ff,#b829ff);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:rainbow 1.8s linear infinite}
+.intro-bar{width:230px;height:8px;background:rgba(255,255,255,0.15);border-radius:10px;margin-top:18px;overflow:hidden}
+.intro-fill{height:100%;width:0%;background:linear-gradient(90deg,#ff007f,#ffee00,#00ff88,#00d2ff);animation:loadBar 2s ease-out forwards}
+@keyframes loadBar{to{width:100%}}
+@media(max-width:700px){.intro-side{display:none}}
+.bg-deco{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.floater{position:absolute;font-size:2.3rem;opacity:0.28;animation:floatUp 10s linear infinite}
+@keyframes floatUp{0%{transform:translateY(110vh) rotate(0deg) scale(0.8)}100%{transform:translateY(-15vh) rotate(360deg) scale(1.2)}}
+.title-wrapper{position:relative;display:inline-flex;flex-direction:column;align-items:center;margin:24px 0 22px;z-index:2}
+.vip-corner-badge{display:none;position:relative;font-size:3rem;font-weight:900;letter-spacing:4px;line-height:1;margin-bottom:-4px;background:linear-gradient(180deg,#fff9c4 0%,#ffd700 45%,#b8860b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 18px rgba(255,215,0,0.95));animation:vipShine 1.3s ease-in-out infinite alternate;user-select:none}
+.vip-corner-badge::before{content:'👑';position:absolute;top:-30px;left:50%;transform:translateX(-50%) rotate(-6deg);font-size:2.5rem;-webkit-text-fill-color:initial}
+body.vip-mode .vip-corner-badge{display:block}
+@keyframes vipShine{from{transform:scale(0.96)}to{transform:scale(1.08)}}
+h1{font-weight:900;font-size:3.4rem;margin:0;letter-spacing:2px;background:linear-gradient(90deg,#ff007f,#ff8c00,#ffe600,#00ff88,#00d2ff,#b829ff);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:rainbow 2.8s linear infinite;filter:drop-shadow(0 6px 20px rgba(0,0,0,0.7));user-select:none}
+body.theme-vip h1{background:linear-gradient(90deg,#fff7ae,#ffd700,#ffae00,#ffd700);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+@keyframes rainbow{0%{background-position:0% center}100%{background-position:200% center}}
+.cat-corner{position:absolute;bottom:48px;right:-34px;font-size:2.7rem;transform:rotate(15deg);animation:catBounce 2s ease-in-out infinite}
+.clover-corner{position:absolute;bottom:-12px;left:-34px;font-size:2.4rem;animation:catBounce 2.3s ease-in-out infinite reverse}
+@keyframes catBounce{0%,100%{transform:rotate(15deg) translateY(0)}50%{transform:rotate(25deg) translateY(-7px)}}
+.selector-box{display:flex;flex-direction:column;align-items:center;margin-bottom:26px;background:rgba(20,16,44,0.82);backdrop-filter:blur(10px);padding:12px 22px;border-radius:18px;border:1px solid rgba(255,255,255,0.16);z-index:2}
+.selector-label{font-weight:bold;font-size:0.95rem;color:#c5c0e8;margin-bottom:10px}
+.count-btns{display:flex;gap:10px}
+.count-btn{width:42px;height:42px;border-radius:12px;border:2px solid rgba(255,255,255,0.2);background:#1f1b3d;color:#fff;font-size:1.15rem;font-weight:bold;cursor:pointer}
+.count-btn.active{background:linear-gradient(135deg,#00ff88,#00d2ff);color:#141422;border-color:#00ff88;box-shadow:0 0 14px rgba(0,255,136,0.5)}
+</style>
+<style>
+.dice-container{display:flex;flex-direction:column;align-items:center;justify-content:center;margin-bottom:36px;position:relative;z-index:2}
+.middle-row{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:22px;position:relative;z-index:3}
+.dice-row{display:flex;flex-direction:row;flex-wrap:wrap;gap:16px;justify-content:center;align-items:center}
+.die{width:105px;height:105px;border-radius:26px;background:#32324a;box-shadow:0 14px 28px rgba(0,0,0,0.65),inset 0 5px 12px rgba(255,255,255,0.45);border:4px solid rgba(255,255,255,0.35)}
+body.theme-vip .die{border-color:rgba(255,215,0,0.85);box-shadow:0 14px 28px rgba(0,0,0,0.7),0 0 22px rgba(255,215,0,0.45)}
+.q-mark{display:none;font-size:5rem;font-weight:900;background:linear-gradient(45deg,#ff007f,#ffe600,#00ff88,#00d2ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;animation:qPulse 0.25s ease-in-out infinite alternate;z-index:3}
+body.vip-mode .q-mark{background:linear-gradient(45deg,#fff9c4,#ffd700,#ff9900,#ffd700);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.q-top{margin-bottom:14px}.q-bottom{margin-top:14px}
+.lucky-ring{display:none;font-size:2.4rem;margin:6px 0;letter-spacing:14px;animation:qPulse 0.3s ease-in-out infinite alternate;z-index:3}
+.all-screen-q{display:none;position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.dice-container.fullscreen-gray .all-screen-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));align-items:center;justify-items:center;padding:15px}
+.bg-q-item{font-size:2.8rem;font-weight:900;background:linear-gradient(45deg,#ff007f,#ffe600,#00ff88,#00d2ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;opacity:0.42;animation:bgQPulse 0.35s ease-in-out infinite alternate}
+body.vip-mode .bg-q-item{background:linear-gradient(45deg,#fff9c4,#ffd700,#ff9900);-webkit-background-clip:text;-webkit-text-fill-color:transparent;opacity:0.5}
+@keyframes bgQPulse{from{transform:scale(0.8) rotate(-14deg)}to{transform:scale(1.18) rotate(14deg)}}
+@keyframes qPulse{from{transform:scale(0.9) rotate(-8deg)}to{transform:scale(1.16) rotate(8deg)}}
+.dice-container.fullscreen-gray{position:fixed;inset:0;width:100vw;height:100vh;margin:0;padding:0;background:radial-gradient(circle,var(--bg2) 0%,var(--bg1) 70%,#080614 100%);z-index:99999;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.dice-container.fullscreen-gray .q-mark,.dice-container.fullscreen-gray .lucky-ring{display:block}
+.dice-container.fullscreen-gray .dice-row{flex-wrap:nowrap;gap:16px;animation:fullShake 1s linear infinite}
+.dice-container.fullscreen-gray .die{width:130px;height:130px;border-radius:30px;background:linear-gradient(135deg,#8488a3,#55586e) !important;border:4px solid rgba(255,255,255,0.5)}
+@media(max-width:950px){.dice-container.fullscreen-gray .die{width:80px;height:80px;border-radius:20px}}
+@keyframes fullShake{0%{transform:translate(0,0)}25%{transform:translate(-10px,-6px) rotate(-2deg)}50%{transform:translate(10px,6px) rotate(2deg)}75%{transform:translate(-10px,6px) rotate(-2deg)}100%{transform:translate(0,0)}}
+.dice-container.fullscreen-gray.vip-r1{background:radial-gradient(circle,#6b4e00 0%,#1a1100 75%,#050300 100%) !important}
+.dice-container.fullscreen-gray.vip-r1 .die{background:linear-gradient(135deg,#fff176,#b8860b) !important;border-color:#fff;box-shadow:0 0 45px rgba(255,215,0,0.85)}
+.dice-container.fullscreen-gray.vip-r2{background:radial-gradient(circle,#004d66 0%,#001524 75%,#00080f 100%) !important}
+.dice-container.fullscreen-gray.vip-r2 .die{background:linear-gradient(135deg,#80deea,#00838f) !important;border-color:#e0f7fa;box-shadow:0 0 45px rgba(0,229,255,0.85)}
+.dice-container.fullscreen-gray.vip-r3{background:radial-gradient(circle,#004d26 0%,#001a0d 75%,#000a05 100%) !important}
+.dice-container.fullscreen-gray.vip-r3 .die{background:linear-gradient(135deg,#69f0ae,#008947) !important;border-color:#b9f6ca;box-shadow:0 0 45px rgba(0,230,118,0.85)}
+.dice-container.fullscreen-gray.vip-r4{background:radial-gradient(circle,#66001f 0%,#1f0009 75%,#0a0003 100%) !important}
+.dice-container.fullscreen-gray.vip-r4 .die{background:linear-gradient(135deg,#ff5252,#9b0000) !important;border-color:#ffcdd2;box-shadow:0 0 45px rgba(255,23,68,0.85)}
+.dice-container.fullscreen-gray.vip-r5{background:radial-gradient(circle,#38006b 0%,#120024 75%,#06000d 100%) !important}
+.dice-container.fullscreen-gray.vip-r5 .die{background:linear-gradient(135deg,#ea80fc,#6a1b9a) !important;border-color:#f3e5f5;box-shadow:0 0 45px rgba(213,0,249,0.85)}
+#rollBtn{padding:18px 70px;font-size:1.6rem;font-weight:900;letter-spacing:2px;color:#141422;background:linear-gradient(90deg,#00ff88,#00d2ff,#b829ff,#ff007f,#ffe600);background-size:200% auto;animation:rainbow 2.5s linear infinite;border:none;border-radius:50px;cursor:pointer;box-shadow:0 8px 32px rgba(0,255,136,0.6);z-index:2}
+body.theme-vip #rollBtn{background:linear-gradient(90deg,#fff7ae,#ffd700,#ff9900,#ffd700);background-size:200% auto}
+#rollBtn:disabled{background:#55556e;animation:none;color:#999;cursor:not-allowed}
+</style>
+<style>
+.box{margin-top:22px;background:rgba(20,16,44,0.82);backdrop-filter:blur(12px);padding:16px 22px;border-radius:20px;border:1px solid rgba(255,255,255,0.16);width:100%;max-width:480px;box-sizing:border-box;text-align:center;box-shadow:0 8px 25px rgba(0,0,0,0.45);z-index:2}
+body.theme-vip .box{border-color:rgba(255,215,0,0.45)}
+.verif-code{font-family:monospace;font-size:1.25rem;font-weight:bold;color:#00ff88;letter-spacing:2px;margin-top:6px;display:block;cursor:pointer}
+.checker-title{font-weight:bold;font-size:1.05rem;color:#00d2ff;margin-bottom:12px}
+.input-group{display:flex;gap:8px}
+.input-group input{flex:1;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:#141129;color:#fff;font-family:monospace;font-size:0.95rem;outline:none}
+.input-group button{padding:10px 18px;border-radius:10px;border:none;background:linear-gradient(135deg,#00ff88,#00d2ff);color:#141422;font-weight:bold;cursor:pointer}
+#verifyResult{margin-top:12px;font-size:0.9rem;text-align:left}
+.rolls-header{font-size:1.25rem;font-weight:bold;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.12)}
+.rolls-list{display:flex;flex-direction:column;gap:10px}
+.roll-item{display:flex;align-items:center;justify-content:space-between;background:#1f1b3d;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.08)}
+.roll-left{display:flex;align-items:center;gap:10px}
+.roll-num{font-weight:bold;color:#ffe600;min-width:32px}
+.mini-group{display:flex;gap:5px}
+.mini-die{width:20px;height:20px;border-radius:5px;border:1px solid rgba(255,255,255,0.3);display:inline-block}
+.code-small{font-family:monospace;font-size:0.82rem;color:#00ff88;font-weight:bold}
+.time-small{font-size:0.72rem;color:#9994bd}
+.verif-row{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:#141129;border-radius:8px;margin-top:6px}
+.legend-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.legend-item{display:flex;align-items:center;gap:8px;background:#1f1b3d;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);font-weight:bold;font-size:0.9rem}
+.legend-dot{width:18px;height:18px;border-radius:5px;border:1px solid rgba(255,255,255,0.4)}
+.ask-vip-banner{display:block;padding:8px 10px;border-radius:12px;background:rgba(255,215,0,0.12);border:1px dashed rgba(255,215,0,0.5);color:#ffe082;font-size:0.8rem;font-weight:bold;text-decoration:none;text-align:center}
+.vip-list{display:flex;flex-direction:column;gap:8px;flex:1}
+.vip-row{display:flex;align-items:center;gap:4px;min-width:0}
+.vip-action-btns{display:flex;flex-direction:column;gap:3px;flex-shrink:0}
+.vip-mini-btn{background:#26204d;color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:7px;padding:3px 6px;font-weight:bold;cursor:pointer;font-size:0.68rem}
+.live-toggle-btn.active{background:#ff007f;border-color:#ff80ab;color:#fff}
+.remove-vip-btn{background:#ff1744;color:#fff;border:none}
+.owner-panel,.owner-only{display:none}
+.owner-panel{padding-top:10px;border-top:1px dashed rgba(255,215,0,0.4)}
+body.owner-active .owner-panel,body.owner-active .owner-only{display:block}
+#ownerPhotoRow{display:none}
+body.owner-active #ownerPhotoRow{display:flex}
+.owner-inputs{display:flex;flex-direction:column;gap:6px}
+.owner-inputs input{padding:8px;border-radius:10px;border:1px solid rgba(255,215,0,0.4);background:#141129;color:#fff;outline:none;font-size:0.8rem;width:100%;box-sizing:border-box}
+.unlock-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+.unlock-chip{padding:5px 2px;border-radius:8px;border:1px solid rgba(255,215,0,0.4);background:#141129;color:#aaa;font-size:0.7rem;font-weight:bold;cursor:pointer;text-align:center}
+.unlock-chip.unlocked{background:rgba(0,255,136,0.2);border-color:#00ff88;color:#00ff88}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:100000;align-items:center;justify-content:center;padding:15px}
+.modal-bg.open{display:flex}
+.modal-card{background:#1b1538;border:2px solid #ffd700;border-radius:20px;padding:22px;width:100%;max-width:360px;text-align:center}
+.modal-card input{width:100%;padding:11px;margin:10px 0;border-radius:10px;border:1px solid rgba(255,215,0,0.4);background:#100c24;color:#fff;box-sizing:border-box}
+</style>
+</head>
+<body onclick="startHypeBeat()">
+<div id="introOverlay" onclick="startHypeBeat()">
+<div class="intro-side"><span style="font-size:2.4rem;">🍀✨</span><div class="intro-mini-grid"><div class="intro-sq" style="background:#ff1744;"></div><div class="intro-sq" style="background:#00b0ff;"></div><div class="intro-sq" style="background:#00e676;"></div><div class="intro-sq" style="background:#ffea00;"></div></div><span style="font-size:2.2rem;">🎲💎</span></div>
+<div class="intro-center"><div style="font-size:3.5rem;">🍀🎲🐱✨🍀</div><h2 class="intro-title">Alex's Dice</h2><div style="font-weight:bold;color:#00ff88;letter-spacing:2px;">TAP FOR BEAT • LUCKY EDITION</div><div class="intro-bar"><div class="intro-fill"></div></div></div>
+<div class="intro-side"><span style="font-size:2.4rem;">🌈🍀</span><div class="intro-mini-grid"><div class="intro-sq" style="background:#ff6d00;"></div><div class="intro-sq" style="background:#d500f9;"></div><div class="intro-sq" style="background:#00e676;"></div><div class="intro-sq" style="background:#00b0ff;"></div></div><span style="font-size:2.2rem;">🐱✨</span></div>
+</div>
+<div class="bg-deco" id="bgDeco"></div>
+<div class="title-wrapper"><span class="vip-corner-badge">VIP</span><span class="cat-corner">🐱</span><h1>Alex's Dice</h1><span class="clover-corner">🍀</span></div>
+<div class="selector-box"><div class="selector-label">Choose number of dice:</div><div class="count-btns"><button class="count-btn" onclick="setDiceCount(1)">1</button><button class="count-btn" onclick="setDiceCount(2)">2</button><button class="count-btn" onclick="setDiceCount(3)">3</button><button class="count-btn active" onclick="setDiceCount(4)">4</button><button class="count-btn" onclick="setDiceCount(5)">5</button><button class="count-btn" onclick="setDiceCount(6)">6</button></div></div>
+<div class="dice-container" id="diceContainer"><div class="all-screen-q" id="allScreenQ"></div><div class="lucky-ring" id="luckyRingTop">🍀 ✨ 🌈 ✨ 🍀</div><div class="q-mark q-top">?</div><div class="middle-row"><div class="q-mark">?</div><div class="dice-row" id="diceRow"></div><div class="q-mark">?</div></div><div class="q-mark q-bottom">?</div><div class="lucky-ring" id="luckyRingBottom">🍀 ✨ 🌈 ✨ 🍀</div></div>
+<button id="rollBtn" onclick="rollDice()">🎲 ROLL 🍀</button>
+<div class="box"><span style="font-size:0.9rem;color:#c5c0e8;">Unique Verification Code for All Rolls (click to copy):</span><span class="verif-code" id="sessionCodeDisplay" onclick="copyText(this.textContent)">----</span></div>
+<div class="box"><h2 class="rolls-header" style="font-size:1.15rem;margin-bottom:10px;">🎨 Available Dice Colors 🎨</h2><div class="legend-grid" id="colorLegend"></div></div>
+<div class="box"><div class="checker-title">Verify All Rolls by Code</div><div class="input-group"><input type="text" id="checkInput" placeholder="Enter unique code here..."><button onclick="verifyAllRolls()">Verify</button></div><div id="verifyResult"></div></div>
+<div class="box" id="lastRollsSection" style="display:none;"><h2 class="rolls-header">🍀 Last Rolls 🍀</h2><div class="rolls-list" id="rollsList"></div></div>
+
+<aside class="side-panel left-panel" onclick="event.stopPropagation()">
+<div class="panel-title">🎨 Themes</div>
+<div class="theme-grid">
+<button class="theme-opt active" id="th-lucky" onclick="setTheme('lucky')">🍀</button>
+<button class="theme-opt" id="th-cyber" onclick="setTheme('cyber')">⚡</button>
+<button class="theme-opt" id="th-ocean" onclick="setTheme('ocean')">🌊</button>
+<button class="theme-opt" id="th-fire" onclick="setTheme('fire')">🔥</button>
+<button class="theme-opt locked-item" id="th-vip" onclick="selectVipTheme()">🔒</button>
+</div>
+<div class="roll-style-box">
+<div class="panel-title" style="border:none;padding:0;">🎲 VIP Roll Theme</div>
+<div class="roll-style-grid">
+<button class="rstyle-opt active" id="rs-random" onclick="setVipRollStyle('random')">🎲</button>
+<button class="rstyle-opt locked-item" id="rs-0" onclick="setVipRollStyle(0)">🔒</button>
+<button class="rstyle-opt locked-item" id="rs-1" onclick="setVipRollStyle(1)">🔒</button>
+<button class="rstyle-opt locked-item" id="rs-2" onclick="setVipRollStyle(2)">🔒</button>
+<button class="rstyle-opt locked-item" id="rs-3" onclick="setVipRollStyle(3)">🔒</button>
+<button class="rstyle-opt locked-item" id="rs-4" onclick="setVipRollStyle(4)">🔒</button>
+</div>
+</div>
+<div class="music-box">
+<div class="panel-title" style="border:none;padding:0;">🎵 Type Any Song Name</div>
+<div class="music-search-row">
+<input type="text" id="songQuery" placeholder="ex. King Von..." onkeydown="if(event.key==='Enter')searchMusic()">
+<button onclick="searchMusic()">🔍</button>
+</div>
+<div class="now-playing-bar" id="nowPlayingBar"><span id="nowPlayingText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Playing...</span><button onclick="stopSong()" style="background:#ff1744;color:#fff;border:none;border-radius:6px;padding:3px 7px;font-weight:bold;cursor:pointer;">⏹</button></div>
+<div class="music-results" id="musicResults"></div>
+<button class="pill-btn" id="musicToggle" onclick="toggleMusic(event)">🔊 Beat: ON</button>
+</div>
+<div class="panel-title">🛡️ Owner Profile</div>
+<a class="profile-card owner-card" id="ownerCardLink" target="_blank" rel="noopener noreferrer">
+<div class="avatar-wrap" id="ownerAvatarWrap">
+<img class="avatar-img" id="ownerAvatar" alt="Alex">
+<span class="live-pill">LIVE</span>
+</div>
+<div class="prof-info"><span class="owner-name-fancy" id="ownerDisplayName">Alex</span><span class="prof-user">@not._.alxx</span><span class="badge-tag">👑 OWNER & VIP</span></div>
+</a>
+<input type="file" id="avatarUploadInput" accept="image/*" style="display:none" onchange="handleOwnerAvatarUpload(event)">
+<div class="owner-only" style="gap:5px;" id="ownerPhotoRow">
+<button class="pill-btn owner-btn" onclick="document.getElementById('avatarUploadInput').click()">🖼️ Photo</button>
+<button class="pill-btn owner-btn" id="ownerLiveBtn" onclick="toggleOwnerLive()">🔴 LIVE</button>
+</div>
+<button class="pill-btn owner-btn" id="ownerBtn" onclick="openOwnerModal(event)">🛡️ Owner Login</button>
+</aside>
+<aside class="side-panel right-panel" onclick="event.stopPropagation()">
+<div class="panel-title">👑 VIP Hall of Fame</div>
+<a class="ask-vip-banner" id="askVipLink" target="_blank" rel="noopener noreferrer">✨ Ask @not._.alxx for VIP ↗</a>
+<div class="vip-list" id="vipList"></div>
+<div class="owner-panel">
+<div style="color:#ffd700;font-weight:bold;margin-bottom:5px;font-size:0.8rem;text-align:center;">➕ Add VIP (@username)</div>
+<div class="owner-inputs">
+<input type="text" id="newVipTT" placeholder="TikTok (@username)">
+<button class="pill-btn owner-btn logged-in" onclick="addVipMember()">Add VIP Member</button>
+</div>
+<div style="color:#ffd700;font-weight:bold;margin:8px 0 4px;font-size:0.78rem;text-align:center;">🔓 Owner Theme Unlocker</div>
+<div class="unlock-grid">
+<button class="unlock-chip" id="ul-vipTheme" onclick="toggleUnlock('vipTheme')">👑 VIP BG</button>
+<button class="unlock-chip" id="ul-r0" onclick="toggleUnlock('r0')">👑 Gold</button>
+<button class="unlock-chip" id="ul-r1" onclick="toggleUnlock('r1')">💎 Ice</button>
+<button class="unlock-chip" id="ul-r2" onclick="toggleUnlock('r2')">🍀 Luck</button>
+<button class="unlock-chip" id="ul-r3" onclick="toggleUnlock('r3')">🔥 Fire</button>
+<button class="unlock-chip" id="ul-r4" onclick="toggleUnlock('r4')">🌌 Void</button>
+</div>
+<button class="pill-btn owner-btn" style="margin-top:6px;padding:6px;" onclick="unlockAllPerks()">✨ Unlock / Lock All</button>
+</div>
+</aside>
+
+<div class="modal-bg" id="ownerModal" onclick="closeOwnerModal(event)">
+<div class="modal-card" onclick="event.stopPropagation()">
+<h3 style="color:#ffd700;margin:0 0 8px;">🛡️ Owner Verification 🛡️</h3>
+<input type="password" id="ownerPassInput" placeholder="Owner Password...">
+<div style="display:flex;gap:8px;margin-top:8px;">
+<button class="pill-btn owner-btn logged-in" style="flex:1;" onclick="verifyOwner()">Confirm</button>
+<button class="pill-btn" onclick="document.getElementById('ownerModal').classList.remove('open')">Close</button>
+</div>
+</div>
+</div>
+<input type="file" id="vipAvatarUploadInput" accept="image/*" style="display:none" onchange="handleVipAvatarUpload(event)">
+<audio id="songPlayer" loop></audio>
+<script>
+const TT_BASE='https://tiktok.com';
+const IT_BASE='https://apple.com';
+document.getElementById('ownerCardLink').href=TT_BASE+'/@not._.alxx';
+document.getElementById('askVipLink').href=TT_BASE+'/@not._.alxx';
+
+const introEl=document.getElementById('introOverlay');
+setTimeout(()=>{introEl.style.opacity='0';setTimeout(()=>introEl.classList.add('hidden-completely'),500)},2000);
+
+function makeAvatarDataUrl(n,h){
+  const l=(n||'V').replace('@','').trim().charAt(0).toUpperCase();
+  return 'data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://w3.org" width="90" height="90"><rect width="90" height="90" rx="45" fill="'+h+'"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-family="Arial" font-weight="bold" font-size="40">'+l+'</text></svg>');
+}
+
+function fetchTikTokProfile(u,cb){
+  const c=(u||'').replace('@','').trim();
+  if(!c)return;
+  fetch(TT_BASE+'/oembed?url='+TT_BASE+'/@'+encodeURIComponent(c))
+    .then(r=>r.json())
+    .then(d=>{if(d)cb(d);})
+    .catch(()=>{});
+}
+
+function loadTikTokAvatar(img,u,h,nameEl){
+  const c=(u||'').replace('@','').trim();
+  const saved=localStorage.getItem('alex_avatar_'+c.toLowerCase());
+  img.src=saved||makeAvatarDataUrl(c,h);
+  fetchTikTokProfile(c,d=>{
+    if(!saved&&d.thumbnail_url)img.src=d.thumbnail_url;
+    if(nameEl&&d.author_name)nameEl.textContent=d.author_name;
+  });
+}
+
+let isOwner=false,ownerIsLive=false;
+const avatarPalette=['#ff007f','#00b0ff','#00e676','#ff6d00','#d500f9','#ffd700'];
+const vipMembers=[{tt:'not._.alxx',displayName:'Alex',color:'#ffd700',isAlex:true,live:false}];
+
+function syncOwnerLiveUI(){
+  const w=document.getElementById('ownerAvatarWrap');
+  const b=document.getElementById('ownerLiveBtn');
+  if(w)w.classList.toggle('is-live',ownerIsLive);
+  if(b)b.textContent=ownerIsLive?'🟢 LIVE ON':'🔴 LIVE';
+}
+
+function toggleOwnerLive(){
+  if(!isOwner)return;
+  ownerIsLive=!ownerIsLive;
+  vipMembers[0].live=ownerIsLive;
+  syncOwnerLiveUI();
+  renderVipList();
+}
+
+function handleOwnerAvatarUpload(e){
+  if(!isOwner)return;
+  const f=e.target.files[0];
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    localStorage.setItem('alex_avatar_not._.alxx',r.result);
+    loadTikTokAvatar(document.getElementById('ownerAvatar'),'not._.alxx','#ffd700',document.getElementById('ownerDisplayName'));
+    renderVipList();
+  };
+  r.readAsDataURL(f);
+}
+
+let editingVipUser='';
+function openVipPhotoPicker(u){
+  if(!isOwner)return;
+  editingVipUser=u.replace('@','').trim().toLowerCase();
+  const inp=document.getElementById('vipAvatarUploadInput');
+  inp.value='';
+  inp.click();
+}
+
+function handleVipAvatarUpload(e){
+  if(!isOwner||!editingVipUser)return;
+  const f=e.target.files[0];
+  if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    localStorage.setItem('alex_avatar_'+editingVipUser,r.result);
+    renderVipList();
+  };
+  r.readAsDataURL(f);
+}
+
+loadTikTokAvatar(document.getElementById('ownerAvatar'),'not._.alxx','#ffd700',document.getElementById('ownerDisplayName'));
+</script>
+<script>
+const qGrid=document.getElementById('allScreenQ');
+for(let i=0;i<110;i++){const s=document.createElement('span');s.className='bg-q-item';s.textContent='?';s.style.animationDelay=(Math.random()*0.4).toFixed(2)+'s';qGrid.appendChild(s);}
+
+const colors=[{name:'Red',hex:'#ff1744'},{name:'Blue',hex:'#00b0ff'},{name:'Green',hex:'#00e676'},{name:'Yellow',hex:'#ffea00'},{name:'Orange',hex:'#ff6d00'},{name:'Purple',hex:'#d500f9'}];
+const legendEl=document.getElementById('colorLegend');
+colors.forEach(c=>{const i=document.createElement('div');i.className='legend-item';i.innerHTML='<span class="legend-dot" style="background:'+c.hex+'"></span><span>'+c.name+'</span>';legendEl.appendChild(i);});
+
+function renderVipList(){
+  const l=document.getElementById('vipList');
+  l.innerHTML='';
+  vipMembers.forEach((m,i)=>{
+    const r=document.createElement('div');
+    r.className='vip-row';
+    const a=document.createElement('a');
+    a.className=m.isAlex?'profile-card owner-card':'profile-card vip-card-fancy';
+    a.style.flex='1';
+    const u=m.tt.replace('@','').trim();
+    a.href=TT_BASE+'/@'+encodeURIComponent(u);
+    a.target='_blank';
+    a.rel='noopener noreferrer';
+
+    const wrap=document.createElement('div');
+    wrap.className='avatar-wrap'+(m.live?' is-live':'');
+    if(!m.isAlex){
+      const cr=document.createElement('span');
+      cr.className='vip-crown-mini';
+      cr.textContent='👑';
+      wrap.appendChild(cr);
+    }
+    const img=document.createElement('img');
+    img.className='avatar-img';
+    const liveBadge=document.createElement('span');
+    liveBadge.className='live-pill';
+    liveBadge.textContent='LIVE';
+    wrap.appendChild(img);
+    wrap.appendChild(liveBadge);
+
+    const inf=document.createElement('div');
+    inf.className='prof-info';
+    const nameSpan=document.createElement('span');
+    if(m.isAlex){
+      nameSpan.className='owner-name-fancy';
+      nameSpan.textContent=m.displayName||'Alex';
+      inf.appendChild(nameSpan);
+      inf.innerHTML+='<span class="prof-user">@'+u+'</span><span class="badge-tag">👑 OWNER & VIP</span>';
+    }else{
+      nameSpan.className='vip-name-fancy';
+      nameSpan.textContent=m.displayName||u;
+      inf.appendChild(nameSpan);
+      inf.innerHTML+='<span class="prof-user">@'+u+'</span><span class="badge-tag vip-tag">👑 VIP</span>';
+    }
+    const liveNameEl=inf.firstChild;
+    loadTikTokAvatar(img,u,m.color||avatarPalette[i%avatarPalette.length],liveNameEl);
+
+    a.appendChild(wrap);
+    a.appendChild(inf);
+    r.appendChild(a);
+
+    if(isOwner&&!m.isAlex){
+      const act=document.createElement('div');
+      act.className='vip-action-btns';
+      const lb=document.createElement('button');
+      lb.className='vip-mini-btn live-toggle-btn'+(m.live?' active':'');
+      lb.textContent='LIVE';
+      lb.onclick=()=>{m.live=!m.live;renderVipList();};
+      const pb=document.createElement('button');
+      pb.className='vip-mini-btn';
+      pb.textContent='🖼️';
+      pb.onclick=()=>openVipPhotoPicker(u);
+      const rb=document.createElement('button');
+      rb.className='vip-mini-btn remove-vip-btn';
+      rb.textContent='✕';
+      rb.onclick=()=>{vipMembers.splice(i,1);renderVipList();};
+      act.appendChild(lb);
+      act.appendChild(pb);
+      act.appendChild(rb);
+      r.appendChild(act);
+    }
+    l.appendChild(r);
+  });
+}
+renderVipList();
+
+let selectedVipRollStyle='random',customSongPlaying=false;
+window.handleMusicResults=function(d){
+  const b=document.getElementById('musicResults');
+  b.innerHTML='';
+  if(!d||!d.results||!d.results.length){
+    b.innerHTML='<div style="font-size:0.75rem;color:#ff5252;text-align:center">No songs found</div>';
+    return;
+  }
+  d.results.forEach(t=>{
+    if(!t.previewUrl)return;
+    const it=document.createElement('div');
+    it.className='song-item';
+    it.innerHTML='<img class="song-cover" src="'+(t.artworkUrl60||'')+'"><div class="song-meta"><span class="song-title">'+t.trackName+'</span><span class="song-artist">'+t.artistName+'</span></div>';
+    it.onclick=e=>{
+      e.stopPropagation();
+      const p=document.getElementById('songPlayer');
+      p.src=t.previewUrl;
+      p.play();
+      customSongPlaying=true;
+      document.querySelectorAll('.song-item').forEach(x=>x.classList.remove('playing'));
+      it.classList.add('playing');
+      document.getElementById('nowPlayingText').textContent='🎵 '+t.trackName;
+      document.getElementById('nowPlayingBar').classList.add('active');
+    };
+    b.appendChild(it);
+  });
+};
+
+async function searchMusic(){
+  const q=document.getElementById('songQuery').value.trim();
+  const b=document.getElementById('musicResults');
+  if(!q)return;
+  b.innerHTML='<div style="font-size:0.75rem;color:#a8a2cc;text-align:center">Searching...</div>';
+  const url=IT_BASE+'/search?term='+encodeURIComponent(q)+'&media=music&entity=song&limit=10';
+  try{
+    const res=await fetch(url);
+    const data=await res.json();
+    window.handleMusicResults(data);
+  }catch(e){
+    const o=document.getElementById('itJsonp');
+    if(o)o.remove();
+    const s=document.createElement('script');
+    s.id='itJsonp';
+    s.src=url+'&callback=handleMusicResults';
+    document.body.appendChild(s);
+  }
+}
+
+function stopSong(){
+  const p=document.getElementById('songPlayer');
+  p.pause();
+  p.currentTime=0;
+  customSongPlaying=false;
+  document.getElementById('nowPlayingBar').classList.remove('active');
+  document.querySelectorAll('.song-item').forEach(x=>x.classList.remove('playing'));
+}
+</script>
+<script>
+const unlockedPerks={vipTheme:false,r0:false,r1:false,r2:false,r3:false,r4:false};
+const styleIcons=['👑','💎','🍀','🔥','🌌'];
+
+function syncPerksUI(){
+  const tv=document.getElementById('th-vip');
+  tv.classList.toggle('locked-item',!unlockedPerks.vipTheme);
+  tv.textContent=unlockedPerks.vipTheme?'👑':'🔒';
+  const cv=document.getElementById('ul-vipTheme');
+  if(cv)cv.classList.toggle('unlocked',unlockedPerks.vipTheme);
+
+  for(let i=0;i<5;i++){
+    const k='r'+i;
+    const btn=document.getElementById('rs-'+i);
+    if(btn){
+      btn.classList.toggle('locked-item',!unlockedPerks[k]);
+      btn.textContent=unlockedPerks[k]?styleIcons[i]:'🔒';
+    }
+    const chip=document.getElementById('ul-'+k);
+    if(chip)chip.classList.toggle('unlocked',unlockedPerks[k]);
+  }
+  const anyVip=Object.values(unlockedPerks).some(Boolean);
+  document.body.classList.toggle('vip-mode',anyVip||isOwner);
+}
+
+function toggleUnlock(k){if(!isOwner)return;unlockedPerks[k]=!unlockedPerks[k];syncPerksUI();}
+function unlockAllPerks(){if(!isOwner)return;const next=!Object.values(unlockedPerks).every(Boolean);Object.keys(unlockedPerks).forEach(k=>unlockedPerks[k]=next);syncPerksUI();}
+
+function setVipRollStyle(v){
+  if(v!=='random'&&!unlockedPerks['r'+v]){alert('Locked! Ask @not._.alxx to unlock this VIP roll theme.');return;}
+  selectedVipRollStyle=v;
+  document.querySelectorAll('.rstyle-opt').forEach(b=>b.classList.remove('active'));
+  const btn=document.getElementById('rs-'+v);
+  if(btn)btn.classList.add('active');
+}
+
+function openOwnerModal(e){
+  e.stopPropagation();
+  if(isOwner){
+    if(confirm('Exit Owner mode?')){
+      isOwner=false;
+      document.body.classList.remove('owner-active');
+      const b=document.getElementById('ownerBtn');
+      b.textContent='🛡️ Owner Login';
+      b.classList.remove('logged-in');
+      syncPerksUI();
+      renderVipList();
+    }
+    return;
+  }
+  document.getElementById('ownerModal').classList.add('open');
+}
+
+function closeOwnerModal(e){if(e.target.id==='ownerModal')document.getElementById('ownerModal').classList.remove('open');}
+
+function verifyOwner(){
+  if(document.getElementById('ownerPassInput').value.trim()!=='Alexandru08111114'){alert('Wrong password!');return;}
+  isOwner=true;
+  document.body.classList.add('owner-active');
+  const b=document.getElementById('ownerBtn');
+  b.textContent='👑 OWNER ACTIVE';
+  b.classList.add('logged-in');
+  document.getElementById('ownerPassInput').value='';
+  document.getElementById('ownerModal').classList.remove('open');
+  syncPerksUI();
+  renderVipList();
+}
+
+function selectVipTheme(){if(!unlockedPerks.vipTheme){alert('VIP Theme is locked! Ask @not._.alxx to unlock it.');return;}setTheme('vip');}
+
+function addVipMember(){
+  if(!isOwner)return;
+  const t=document.getElementById('newVipTT').value.trim();
+  if(!t)return;
+  const clean=t.replace('@','').trim();
+  const member={tt:clean,displayName:clean,color:avatarPalette[vipMembers.length%avatarPalette.length],live:false};
+  vipMembers.push(member);
+  document.getElementById('newVipTT').value='';
+  renderVipList();
+  fetchTikTokProfile(clean,d=>{if(d.author_name){member.displayName=d.author_name;renderVipList();}});
+}
+
+const themeIcons={lucky:['🍀','✨','💎','🌈'],cyber:['⚡','🔮','👾','💠'],ocean:['🌊','🐬','🫧','🐚'],fire:['🔥','💥','🌋','⚡'],vip:['👑','🪑','✨','💰']};
+const themeRings={lucky:'🍀 ✨ 🌈 ✨ 🍀',cyber:'⚡ 🔮 👾 🔮 ⚡',ocean:'🌊 🐬 🫧 🐬 🌊',fire:'🔥 💥 🌋 💥 🔥',vip:'👑 🪑 💰 🪑 👑'};
+
+function setTheme(t){
+  document.body.classList.remove('theme-cyber','theme-ocean','theme-fire','theme-vip');
+  if(t!=='lucky')document.body.classList.add('theme-'+t);
+  document.querySelectorAll('.theme-opt').forEach(b=>b.classList.remove('active'));
+  const btn=document.getElementById('th-'+t);
+  if(btn)btn.classList.add('active');
+  const r=themeRings[t]||themeRings.lucky;
+  document.getElementById('luckyRingTop').textContent=r;
+  document.getElementById('luckyRingBottom').textContent=r;
+  const d=document.getElementById('bgDeco');
+  d.innerHTML='';
+  const ic=themeIcons[t]||themeIcons.lucky;
+  for(let i=0;i<10;i++){const s=document.createElement('span');s.className='floater';s.textContent=ic[i%ic.length];s.style.left=(5+i*9.5)+'%';s.style.animationDelay=(i*0.9)+'s';d.appendChild(s);}
+}
+setTheme('lucky');
+</script>
+<script>
+let selectedDiceCount=4,rollCounter=0,isRolling=false,audioCtx=null,bgInterval=null,musicEnabled=true;
+const allRolls=[];
+const vipRollPresets=[{cls:'vip-r1',ring:'👑 🪑 💰 🪑 👑'},{cls:'vip-r2',ring:'💎 ❄️ 👑 ❄️ 💎'},{cls:'vip-r3',ring:'🍀 👑 💚 👑 🍀'},{cls:'vip-r4',ring:'🔥 👑 ❤️‍🔥 👑 🔥'},{cls:'vip-r5',ring:'🌌 🔮 👑 🔮 🌌'}];
+
+function renderDice(){const r=document.getElementById('diceRow');r.innerHTML='';for(let i=1;i<=selectedDiceCount;i++){const d=document.createElement('div');d.className='die';d.id='die'+i;r.appendChild(d);}}
+function setDiceCount(n){if(isRolling)return;selectedDiceCount=n;document.querySelectorAll('.count-btn').forEach((b,i)=>b.classList.toggle('active',i+1===n));renderDice();}
+function initAudio(){const A=window.AudioContext||window.webkitAudioContext;if(!audioCtx&&A)audioCtx=new A();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();}
+
+function startHypeBeat(){
+  if(!musicEnabled||bgInterval||customSongPlaying)return;
+  initAudio();
+  if(!audioCtx)return;
+  const bl=[110,110,146.83,130.81,98,98,130.81,146.83],ll=[440,523.25,659.25,587.33,523.25,659.25,783.99,659.25];
+  let st=0;
+  function ps(){
+    if(!musicEnabled||isRolling||!audioCtx||customSongPlaying)return;
+    try{
+      const now=audioCtx.currentTime;
+      if(st%2===0){const k=audioCtx.createOscillator(),kg=audioCtx.createGain();k.type='sine';k.frequency.setValueAtTime(150,now);k.frequency.exponentialRampToValueAtTime(38,now+0.14);kg.gain.setValueAtTime(0.3,now);kg.gain.exponentialRampToValueAtTime(0.001,now+0.16);k.connect(kg);kg.connect(audioCtx.destination);k.start(now);k.stop(now+0.17);}
+      const b=audioCtx.createOscillator(),bg=audioCtx.createGain();b.type='sawtooth';b.frequency.setValueAtTime(bl[st%bl.length],now);bg.gain.setValueAtTime(0.1,now);bg.gain.exponentialRampToValueAtTime(0.001,now+0.2);b.connect(bg);bg.connect(audioCtx.destination);b.start(now);b.stop(now+0.21);
+      const l=audioCtx.createOscillator(),lg=audioCtx.createGain();l.type='square';l.frequency.setValueAtTime(ll[st%ll.length],now);lg.gain.setValueAtTime(0.035,now);lg.gain.exponentialRampToValueAtTime(0.0005,now+0.18);l.connect(lg);lg.connect(audioCtx.destination);l.start(now);l.stop(now+0.19);
+      st++;
+    }catch(e){}
+  }
+  ps();
+  bgInterval=setInterval(ps,230);
+}
+
+function toggleMusic(e){e.stopPropagation();musicEnabled=!musicEnabled;document.getElementById('musicToggle').textContent=musicEnabled?'🔊 Beat: ON':'🔇 Beat: OFF';if(musicEnabled)startHypeBeat();}
+
+function playExtremeSuspense(){
+  try{
+    initAudio();if(!audioCtx)return;
+    const now=audioCtx.currentTime,d1=audioCtx.createOscillator(),dg=audioCtx.createGain();
+    d1.type='sawtooth';d1.frequency.setValueAtTime(55,now);d1.frequency.exponentialRampToValueAtTime(220,now+0.96);
+    dg.gain.setValueAtTime(0.04,now);dg.gain.linearRampToValueAtTime(0.22,now+0.92);dg.gain.exponentialRampToValueAtTime(0.001,now+0.98);
+    d1.connect(dg);dg.connect(audioCtx.destination);d1.start(now);d1.stop(now+0.99);
+    [0,0.22,0.40,0.55,0.68,0.78,0.86,0.93].forEach((t,i)=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(95+i*10,now+t);o.frequency.exponentialRampToValueAtTime(32,now+t+0.09);g.gain.setValueAtTime(0.35,now+t);g.gain.exponentialRampToValueAtTime(0.001,now+t+0.1);o.connect(g);g.connect(audioCtx.destination);o.start(now+t);o.stop(now+t+0.11);});
+  }catch(e){}
+}
+
+function createSessionCode(){const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let r='';for(let i=0;i<8;i++)r+=ch.charAt(Math.floor(Math.random()*ch.length));return 'ALEX-'+r;}
+const MASTER_CODE=createSessionCode();
+document.getElementById('sessionCodeDisplay').textContent=MASTER_CODE;
+
+function rollDice(){
+  if(isRolling)return;
+  isRolling=true;introEl.classList.add('hidden-completely');startHypeBeat();playExtremeSuspense();
+  const btn=document.getElementById('rollBtn'),c=document.getElementById('diceContainer');btn.disabled=true;
+  const res=[];for(let i=1;i<=selectedDiceCount;i++)res.push(colors[Math.floor(Math.random()*colors.length)]);
+  c.classList.remove('vip-r1','vip-r2','vip-r3','vip-r4','vip-r5');
+  const unlockedIndices=[0,1,2,3,4].filter(i=>unlockedPerks['r'+i]);
+  if(selectedVipRollStyle!=='random'&&unlockedPerks['r'+selectedVipRollStyle]){const p=vipRollPresets[selectedVipRollStyle];c.classList.add(p.cls);document.getElementById('luckyRingTop').textContent=p.ring;document.getElementById('luckyRingBottom').textContent=p.ring;}
+  else if(selectedVipRollStyle==='random'&&unlockedIndices.length>0){const pick=unlockedIndices[Math.floor(Math.random()*unlockedIndices.length)];const p=vipRollPresets[pick];c.classList.add(p.cls);document.getElementById('luckyRingTop').textContent=p.ring;document.getElementById('luckyRingBottom').textContent=p.ring;}
+  c.classList.add('fullscreen-gray');
+  setTimeout(()=>{
+    c.classList.remove('fullscreen-gray','vip-r1','vip-r2','vip-r3','vip-r4','vip-r5');
+    for(let i=1;i<=selectedDiceCount;i++)document.getElementById('die'+i).style.backgroundColor=res[i-1].hex;
+    rollCounter++;const sTime=new Date().toLocaleTimeString('en-US',{hour12:false});
+    allRolls.push({number:rollCounter,colors:res,time:sTime});
+    addRollToList(rollCounter,res,MASTER_CODE,sTime);
+    btn.disabled=false;isRolling=false;
+  },1000);
+}
+
+function makeMiniDie(h,t){const e=document.createElement('span');e.className='mini-die';e.style.backgroundColor=h;e.title=t;return e;}
+
+function addRollToList(num,res,code,sTime){
+  document.getElementById('lastRollsSection').style.display='block';
+  const list=document.getElementById('rollsList'),item=document.createElement('div');item.className='roll-item';
+  const left=document.createElement('div');left.className='roll-left';left.innerHTML='<span class="roll-num">#'+num+'</span>';
+  const mg=document.createElement('div');mg.className='mini-group';res.forEach(c=>mg.appendChild(makeMiniDie(c.hex,c.name)));left.appendChild(mg);
+  const right=document.createElement('div');right.className='roll-right';right.innerHTML='<span class="code-small">'+code+'</span> <span class="time-small">'+sTime+'</span>';
+  item.appendChild(left);item.appendChild(right);list.insertBefore(item,list.firstChild);
+}
+
+function verifyAllRolls(){
+  const inp=document.getElementById('checkInput').value.trim().toUpperCase(),d=document.getElementById('verifyResult');d.innerHTML='';
+  if(!inp){d.style.color='#ffd600';d.textContent='Enter code';return;}
+  if(inp===MASTER_CODE){
+    if(!allRolls.length){d.style.color='#00e676';d.textContent='Valid code, no rolls yet.';return;}
+    d.innerHTML='<div style="color:#00e676;font-weight:bold;margin-bottom:8px">Valid Code! All rolls ('+allRolls.length+'):</div>';
+    allRolls.forEach(r=>{
+      const row=document.createElement('div');row.className='verif-row';
+      const l=document.createElement('div');l.style.display='flex';l.style.alignItems='center';l.style.gap='8px';
+      l.innerHTML='<span style="color:#ffd600;font-weight:bold">#'+r.number+'</span>';
+      r.colors.forEach(c=>l.appendChild(makeMiniDie(c.hex,c.name)));
+      row.appendChild(l);row.innerHTML+='<span style="font-size:0.75rem;color:#9994bd">'+r.time+'</span>';d.appendChild(row);
+    });
+  }else{d.style.color='#ff1744';d.style.fontWeight='bold';d.textContent='Invalid code!';}
+}
+
+function copyText(t){if(t==='----'||t==='COPIED!')return;if(navigator.clipboard)navigator.clipboard.writeText(t);const el=document.getElementById('sessionCodeDisplay');el.textContent='COPIED!';setTimeout(()=>el.textContent=t,1000);}
+
+renderDice();
+</script>
+</body>
+</html>
+
